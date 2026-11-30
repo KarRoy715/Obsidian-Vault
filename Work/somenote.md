@@ -1,0 +1,2 @@
+Claude Desktop的配置文件
+configLibrary\d29f10d6-7df3-48f3-8816-ca2b037f4411.json (C:/Users/z02901/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Local/Claude-3p/configLibrary/d29f10d6-7df3-48f3-8816-ca2b037f4411.json)
