@@ -26,4 +26,4 @@
 
 
 ## RL 
-![[Pasted image 20261202150422.png]]
+![[Pasted image 20261202150422.png]]![[Pasted image 20261202151453.png]]
