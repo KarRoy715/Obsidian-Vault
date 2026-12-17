@@ -787,7 +787,7 @@ MEMORY_CAPACITY = 10000
 
 class Agent:
 
-    def __init__(self, state_dim, action_dim):
+    def __init__(self, state_dim, action_dim): # (状态维度，动作个数)
         self.action_dim = action_dim
         self.epsilon = 1.0  # 初始 100% 随机探索
 
