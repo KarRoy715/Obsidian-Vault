@@ -713,8 +713,104 @@ Dueling DQN更稳定，表现更好的原因：
 	平稳触地：每条腿触地加10分。速度越慢奖励越大。
 	倾斜越小，惩罚越小。
 	成功着陆并静止奖励100，坠毁或者飞出可视区域奖励-100。节省燃料：每次启动引擎，都有惩罚，主引擎的惩罚是侧向引擎的10倍。
-### 3.3.1 经验回放池
 
+**经验回放池**
+```python
+class ReplayBuffer:
+
+    def __init__(self, capacity):
+        # 使用 deque 实现固定容量的队列，满了会自动覆盖旧数据
+        self.buffer = deque(maxlen=capacity)
+
+    def push(self, state, action, reward, next_state, done):
+	    # 加入新的一条记录
+        self.buffer.append((state, action, reward, next_state, done))
+
+    def sample(self, batch_size):
+        # 随机抽取一个批次的经验，打破数据间的相关性
+        transitions = random.sample(self.buffer, batch_size)
+        state, action, reward, next_state, done = zip(*transitions)
+        return np.array(state), action, reward, np.array(next_state), done
+
+    def __len__(self):
+        return len(self.buffer)
+```
+
+**神经网络结构**
+```python
+class DuelingDQN(nn.Module):
+
+    def __init__(self, state_dim, action_dim):
+        super(DuelingDQN, self).__init__()
+        # 第1个模块：从输入数据中提取公共特征的网络层
+        self.feature_layer = nn.Sequential(
+            nn.Linear(state_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, 128),
+            nn.ReLU(),
+        )
+
+        # 【Dueling 特色 1】Value Stream: 评估当前状态有多好 V(s)
+        # 第2个模块：在feature_layer的基础上计算状态价值的分支
+        self.value_stream = nn.Sequential(
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, 1),
+        )
+
+        # 【Dueling 特色 2】Advantage Stream: 评估在这个状态下，每个动作比平均水平好多少 A(s,a)
+        # 第3个模块：在feature_layer提取的特征基础上，计算动作优势值
+        self.advantage_stream = nn.Sequential(
+            nn.Linear(128, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim),
+        )
+
+    def forward(self, state):
+        features = self.feature_layer(state)
+        V = self.value_stream(features)      # 计算状态价值
+        A = self.advantage_stream(features)  # 计算动作优势值
+
+        # 【Dueling 聚合层】Q(s,a) = V(s) + (A(s,a) - mean(A(s,a)))
+        Q = V + A - A.mean(dim=1, keepdim=True) # 计算动作价值
+        return Q
+```
+
+**智能体**
+```python
+# 全局配置与设备
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+LR = 1e-3
+MEMORY_CAPACITY = 10000
+
+# 需确保已定义 DuelingDQN 和 ReplayBuffer
+
+class Agent:
+
+    def __init__(self, state_dim, action_dim):
+        self.action_dim = action_dim
+        self.epsilon = 1.0  # 初始 100% 随机探索
+
+        # 实例化在线网络 (Online Network) 和目标网络 (Target Network)
+        self.online_net = DuelingDQN(state_dim, action_dim).to(device)
+        self.target_net = DuelingDQN(state_dim, action_dim).to(device)
+        # 初始化时，两个网络权重完全一致
+        self.target_net.load_state_dict(self.online_net.state_dict())
+        self.target_net.eval()  # 目标网络只评估，不进行梯度更新
+
+        self.optimizer = optim.Adam(self.online_net.parameters(), lr=LR)
+        self.memory = ReplayBuffer(MEMORY_CAPACITY)
+
+    def choose_action(self, state, evaluate=False):
+        # 评估模式下不探索，只利用
+        if not evaluate and random.random() < self.epsilon:
+            return random.randrange(self.action_dim)
+        else:
+            state_tensor = torch.FloatTensor(state).unsqueeze(0).to(device)
+            with torch.no_grad():
+                q_values = self.online_net(state_tensor)
+            return q_values.argmax().item()
+```
 
 ## 4.1 策略网络（Policy Network）
 策略网络是通过神经网络来拟合策略函数，记作$\pi_θ(a|s)$，θ是神经网络的参数，它的输入为智能体当前观测到的特征s，输出为在该状态下采取各个动作a的概率分布
