@@ -806,18 +806,20 @@ class Agent:
         # 评估模式下不探索，只利用 
         if not evaluate and random.random() < self.epsilon:
             return random.randrange(self.action_dim)
-        # 非评估模式采用ϵ-Greedy策略，训练初期ϵ值较高，模型多探索；
+        # 非评估模式采用ϵ-Greedy策略，训练初期ϵ值较高，模型多探索；训练后期，ϵ值较小，多利用学习到的经验
         else:
             state_tensor = torch.FloatTensor(state).unsqueeze(0).to(device)
             with torch.no_grad():
                 q_values = self.online_net(state_tensor)
+            # 动作的选择是从在线网络返回的q值中选择q值最大的动作
             return q_values.argmax().item()
     
-    def update(self):
+    def update(self): # 负责训练每一步的更新
 	    if len(self.memory) < BATCH_SIZE:
 	        return  # 经验池里的数据还不够一个 Batch 时，先不训练
 	
 	    # 1. 从回放池采样
+	    # 状态，动作，奖励，下一个状态，是否到达终止状态：都转为tensor
 	    state, action, reward, next_state, done = self.memory.sample(BATCH_SIZE)
 	    state = torch.FloatTensor(state).to(device)
 	    action = torch.LongTensor(action).unsqueeze(1).to(device)
@@ -847,6 +849,76 @@ class Agent:
 	    torch.nn.utils.clip_grad_norm_(self.online_net.parameters(), 1.0)
 	    self.optimizer.step()
 ```
+
+**主程序**
+```python
+import gymnasium as gym
+import numpy as np
+import torch
+
+# ================= 全局超参数配置 =================
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+LR = 5e-4
+GAMMA = 0.99
+MEMORY_CAPACITY = 100000
+BATCH_SIZE = 64
+
+MAX_EPISODES = 2000
+TARGET_UPDATE_STEPS = 200  # 每 200 步硬更新一次目标网络
+MIN_EPSILON = 0.01
+EPSILON_DECAY = 0.995
+
+# 需确保已定义 ReplayBuffer、DuelingDQN、Agent
+# 并在 Agent 类中补充：
+# def update_target_network(self):
+#     self.target_net.load_state_dict(self.online_net.state_dict())
+
+
+# ================= 主训练循环 =================
+if __name__ == "__main__":
+    env = gym.make("LunarLander-v3")
+    state_dim = env.observation_space.shape[0]  # 状态维度：8
+    action_dim = (
+        env.action_space.n
+    )  # 动作维度：4 (无动作, 左引擎, 主引擎, 右引擎)
+    agent = Agent(state_dim, action_dim)
+    rewards_history = []
+    global_step = 0
+    print("开始训练，请耐心等待（约需几分钟）...")
+    for episode in range(MAX_EPISODES):
+        state, _ = env.reset()
+        episode_reward = 0
+        done = False
+        truncated = False
+        while not (done or truncated):
+            action = agent.choose_action(state)  # 1. 选动作
+            next_state, reward, done, truncated, _ = env.step(
+                action
+            )  # 2. 与环境交互
+            agent.memory.push(
+                state, action, reward, next_state, done or truncated
+            )  # 3. 存入经验池
+            agent.update()  # 4. 学习更新
+            # 5. 统计全局 step，并按 step 硬更新目标网络
+            global_step += 1
+            if global_step % TARGET_UPDATE_STEPS == 0:
+                agent.update_target_network()
+            state = next_state
+            episode_reward += reward
+        # 探索率衰减
+        agent.epsilon = max(MIN_EPSILON, agent.epsilon * EPSILON_DECAY)
+        rewards_history.append(episode_reward)
+        if (episode + 1) % 100 == 0:
+            print(
+                f"Episode: {episode + 1:3d} | Reward: {np.mean(rewards_history[-100:]):6.2f} | Epsilon: {agent.epsilon:.3f}"
+            )
+        # 如果连续几局平均得分超过 200（算作通关），可以提前结束训练
+        if len(rewards_history) >= 100 and np.mean(rewards_history[-100:]) >= 200:
+            print(f"\n太棒了！在第 {episode + 1} 回合达到目标，提前结束训练！")
+            break
+    env.close()
+```
+---
 
 ## 4.1 策略网络（Policy Network）
 策略网络是通过神经网络来拟合策略函数，记作$\pi_θ(a|s)$，θ是神经网络的参数，它的输入为智能体当前观测到的特征s，输出为在该状态下采取各个动作a的概率分布
