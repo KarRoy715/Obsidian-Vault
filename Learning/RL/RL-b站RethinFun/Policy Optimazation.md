@@ -806,7 +806,7 @@ class Agent:
         # 评估模式下不探索，只利用 
         if not evaluate and random.random() < self.epsilon:
             return random.randrange(self.action_dim)
-        # 非评估模式采用ϵ-Greedy
+        # 非评估模式采用ϵ-Greedy策略，训练初期ϵ值较高，模型多探索；
         else:
             state_tensor = torch.FloatTensor(state).unsqueeze(0).to(device)
             with torch.no_grad():
