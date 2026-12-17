@@ -806,11 +806,46 @@ class Agent:
         # 评估模式下不探索，只利用 
         if not evaluate and random.random() < self.epsilon:
             return random.randrange(self.action_dim)
+        # 非评估模式采用
         else:
             state_tensor = torch.FloatTensor(state).unsqueeze(0).to(device)
             with torch.no_grad():
                 q_values = self.online_net(state_tensor)
             return q_values.argmax().item()
+    
+    def update(self):
+	    if len(self.memory) < BATCH_SIZE:
+	        return  # 经验池里的数据还不够一个 Batch 时，先不训练
+	
+	    # 1. 从回放池采样
+	    state, action, reward, next_state, done = self.memory.sample(BATCH_SIZE)
+	    state = torch.FloatTensor(state).to(device)
+	    action = torch.LongTensor(action).unsqueeze(1).to(device)
+	    reward = torch.FloatTensor(reward).unsqueeze(1).to(device)
+	    next_state = torch.FloatTensor(next_state).to(device)
+	    done = torch.FloatTensor(done).unsqueeze(1).to(device)
+	
+	    # 2. 计算当前的 Q 值
+	    # gather 的作用是提取我们实际执行过的那个动作对应的 Q 值
+	    q_values = self.online_net(state).gather(1, action)
+	
+	    # 3. 计算目标 Q 值 (Target Q) - 【此处是 Double DQN 的核心！】
+	    with torch.no_grad():
+	        # 【DDQN 步骤 A】: 使用 在线网络 选出下一个状态中 Q 值最大的 动作
+	        next_actions = self.online_net(next_state).argmax(dim=1, keepdim=True)
+	        # 【DDQN 步骤 B】: 使用 目标网络 评估这个动作的 Q 值
+	        # 这有效避免了标准 DQN 自己选自己评导致的“盲目乐观（过高估计）”
+	        next_q_values = self.target_net(next_state).gather(1, next_actions)
+	        # 如果游戏结束，未来收益为0；否则为 reward + 折扣后的未来收益
+	        target_q_values = reward + (1 - done) * GAMMA * next_q_values
+	
+	    # 4. 计算损失并更新在线网络
+	    loss = nn.MSELoss()(q_values, target_q_values)
+	    self.optimizer.zero_grad()
+	    loss.backward()
+	    # 梯度裁剪，防止梯度爆炸，让训练更稳定
+	    torch.nn.utils.clip_grad_norm_(self.online_net.parameters(), 1.0)
+	    self.optimizer.step()
 ```
 
 ## 4.1 策略网络（Policy Network）
