@@ -801,8 +801,9 @@ class Agent:
         self.optimizer = optim.Adam(self.online_net.parameters(), lr=LR)
         self.memory = ReplayBuffer(MEMORY_CAPACITY)
 
-    def choose_action(self, state, evaluate=False):
-        # 评估模式下不探索，只利用
+    def choose_action(self, state, evaluate=False): # (当前状态，当前是否为评估模式)
+        # (评估模式使用贪婪策略，只返回当前状态下的最优动作)
+        # 评估模式下不探索，只利用 
         if not evaluate and random.random() < self.epsilon:
             return random.randrange(self.action_dim)
         else:
