@@ -409,7 +409,7 @@ for s in range(NUM_STATES):
              └── 时序差分 (Temporal Difference TD)
 ```
 
-### 2.2.1 蒙特卡洛
+### 2.2.1 蒙特卡洛(MC)
 > 利用大数定理，从环境中多次采样，然后平均
 
 ![[Pasted image 20261022111124.png]]
