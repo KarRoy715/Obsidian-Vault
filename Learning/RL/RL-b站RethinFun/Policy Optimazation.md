@@ -1102,7 +1102,7 @@ $$
 这样就可以不论在好的局势还是坏的局势下，都增加相对更好动作的概率，减少相对更差的动作的概率
 ## 5.1 Actor-Critic算法A2C
 
-**基于Baseline的REINFORCE算法**
+### 5.1.1 基于Baseline的REINFORCE算法
 $$
 \nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta log \, \pi_\theta(a_t | s_t) \right) (G_t - V_\pi(s_t)) \right]
 $$
@@ -1116,24 +1116,177 @@ $G_t$：从时刻t到回合结束获得的回报。
 ![[Pasted image 20261228105815.png]]
 小明初中辍学，后来做生意很成功，最终获得远超初中同学的巨额财富。他的一生就是一局游戏。如果用之前的学过的算法来调整策略网络，就会增加初中辍学这个动作的概率。当然如果训练样本足够多，就会有更多初中辍学后来收入低于初中同学的例子来拉低策略网络做出辍学这个动作的概率。但是这样还是会让我们的网络训练发生波动
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 我们之前收集的训练数据时必须跑完完整的一局局游戏来收集$G_t$，这会带来两个问题：
 - 第一：训练数据的高方差
   动作价值：$Q_\pi(s_{初中}, a_{辍学})$
   优势值：$Q_\pi(s_{初中}, a_{辍学}) - V_\pi(s_{初中})$
-- 第二：
+- 第二：训练效率低
+  就像上面这个例子， 这个个例会导致震荡大，要很久才能稳定下来
+
+### 5.1.2 Actor-Critic
+
+**演员（Actor）**：策略网络 $\pi_\theta(a_t|s_t)$，它的职责是“表演”——决定在当前状态下做出什么动作。
+**评论家（Critic）**：价值网络 $V_\phi(s_t)$，它的职责是“打分”——评估在某个状态下，演员的表现能拿到多少预期回报。
+
+为什么Critic网络输出的是状态价值而不是对动作进行评价的动作价值？
+1. 在REINFORCE梯度公式里，我们本来就需要状态价值来做Baseline。
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) (G_t - V_\pi(s_t)) \right]
+$$
+2. 可以通过“当前动作带来的奖励 + 下一状态的状态价值”，间接估计当前动作的动作价值。
+$$
+Q_\pi(s_t, a_t) = E[r_{t+1} + \gamma V_\pi(s_{t+1})]
+$$
+$$
+Q_\pi(s_t, a_t) \approx r_{t+1} + \gamma V_\pi(s_{t+1})
+$$
+得到下面的公式
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \, \pi_\theta(a_t | s_t) \right) (\textcolor{#0070C0}{G_t} - V_\pi(s_t)) \right]
+$$
+$$
+\textcolor{#0070C0}{Q_\pi(s_t, a_t) \approx r_{t+1} + \gamma V_\pi(s_{t+1})}
+$$
+$$
+\begin{aligned}
+G_t - V_\pi(s_t) &= r_{t+1} + \gamma V_\pi(s_{t+1}) - V_\pi(s_t) \\
+&= \delta_t
+\end{aligned}
+$$
+$\delta_t$是TD误差，它很重要：
+第一，它是Critic 网络的训练误差信号。
+第二，它是Actor 网络的策略更新信号。
+
+### 5.1.3 $\delta_t$的作用
+$$
+\delta_t = r_{t+1} + \gamma V_\pi(s_{t+1}) - V_\pi(s_t)
+$$
+**对于Critic网络：**
+让预测的状态价值 $V_\phi(s_t)$接近目标值。
+TD Target：
+$$
+y_t = r_{t+1} + \gamma V_\phi(s_{t+1})
+$$
+误差为：
+$$
+\begin{aligned}
+y_t - V_\phi(s_t) &= r_{t+1} + \gamma V_\phi(s_{t+1}) - V_\phi(s_t) \\
+&= \delta_t
+\end{aligned}
+$$
+MSE Loss为：
+$$
+MSE\_Loss = \frac{1}{2}(\delta_t)^2
+$$
+**对于Actor网络：**
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) \textcolor{#0070C0}{(G_t - V_\pi(s_t))} \right]
+$$
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) \textcolor{#0070C0}{\delta_t} \right]
+$$
+这里用$\delta_t$代替$G_t - V_\pi(s_t)$来表示动作优势
+> 同一个 $\delta_t$，可以同时用来训练Actor和Critic网络。
+
+### 5.1.4 Actor-Critic算法的训练流程
+第一步，我们随机初始化Actor网络和Critic网络。
+第二步，获取环境初始状态 $s_t$，通过Actor网络，获得不同动作的概率，并按概率采样出 $a_t$
+第三步，让 $a_t$ 与环境交互，获得奖励 $r_{t+1}$，转移到状态 $s_{t+1}$。
+第四步，分别把状态 $s_t$ 和 $s_{t+1}$ 输入到Critic网络，获得状态价值 $V_\phi(s_t)$ 和 $V_\phi(s_{t+1})$。
+第五步，计算TD Error：$\delta_t = r_{t+1} + \gamma V_\pi(s_{t+1}) - V_\pi(s_t)$
+第六步，根据TD Error来更新Actor网络和Critic网络。更新当前状态 $s_t$ 为 $s_{t+1}$。返回第二步。
+
+### 5.1.5 网络结构
+![[Pasted image 20261228114526.png]]
+他们可以共用前面的backbone进行特征的提取
+
+---
+
+## 5.2 GAE
+### 5.2.1 误差分析
+**REINFORCE算法：**
+
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) \textcolor{#0070C0}{(G_t - V_\pi(s_t))} \right]
+$$
+> 高方差，低偏差：$G_t$是真实的，但是偏差大
+
+**Actor-Critic算法：**
+$$
+\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) \textcolor{#0070C0}{\delta_t} \right]
+$$
+$$
+\textcolor{#0070C0}{\delta_t = r_{t+1} + \gamma V_\phi(s_{t+1}) - V_\phi(s_t)}
+$$
+>低方差，高偏差 ：同一个网络估计后续优势，方差小，但是网络可能不准所以偏差大
+
+上面的蓝色部分其实都是表示动作优势
+
+### 5.2.2 广义优势估计 (Generalized Advantage Estimation, GAE)
+$$
+G_t - V_\phi(s_t) = r_{t+1} + \gamma r_{t+2} + \gamma^2 r_{t+3} + \dots + \gamma^{T-t-1}r_T - V_\phi(s_t)
+$$
+	全部来自于真实奖励值
+
+$$
+\delta_t = r_{t+1} + \gamma V_\phi(s_{t+1}) - V_\phi(s_t)
+$$
+	一步来自于真实奖励值
+
+一步优势估计：$A_t^{(1)} = r_{t+1} + \gamma V(s_{t+1}) - V(s_t)$
+两步优势估计：$A_t^{(2)} = r_{t+1} + \gamma r_{t+2} + \gamma^2 V(s_{t+2}) - V(s_t)$
+k步优势估计：$A_t^{(k)} = r_{t+1} + \gamma r_{t+2} + \ldots + \gamma^k V(s_{t+k}) - V(s_t)$
+T-t步优势估计：$A_t^{(T-t)} = r_{t+1} + \gamma r_{t+2} + \ldots + \gamma^{T-t-1}r_T - V(s_t)$
+k步优势估计，可以拆解为单步的TD Error累加
+
+TD Error：$\delta_t = r_{t+1} + \gamma V(s_{t+1}) - V(s_t)$
+$$
+A_t^{(1)} = \delta_t
+$$
+$$
+\begin{aligned}
+A_t^{(2)} &= r_{t+1} + \gamma r_{t+2} + \gamma^2 V(s_{t+2}) - V(s_t) \\
+&= r_{t+1} + \gamma r_{t+2} + \textcolor{#0070C0}{\gamma V(s_{t+1}) - \gamma V(s_{t+1})} + \gamma^2 V(s_{t+2}) - V(s_t) \\
+&= [r_{t+1} + \gamma V(s_{t+1}) - V(s_t)] + \gamma[r_{t+2} + \gamma V(s_{t+2}) - V(s_{t+1})] \\
+&= \delta_t + \gamma\delta_{t+1}
+\end{aligned}
+$$
+$$
+A_t^{(k)} = \delta_t + \gamma\delta_{t+1} + \ldots + \gamma^{k-1}\delta_{t+k-1} = \sum_{l=0}^{k-1} \gamma^l \delta_{t+l}
+$$
+$$
+A_t^{(k)} = \delta_t + \gamma\delta_{t+1} + \ldots + \gamma^{k-1}\delta_{t+k-1} = \sum_{l=0}^{k-1} \gamma^l \delta_{t+l}
+$$
+
+k值选多少合适呢？
+全都要！把可能的k值计算出来的 $A_t^{(k)}$ 加权平均。
+$$
+A_t^{GAE} = \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)} \qquad \lambda \in [0,1]
+$$
+$$
+\sum_{k=1}^{\infty} \lambda^{k-1} = \lambda^0 + \lambda^1 + \lambda^2 + \ldots = \frac{1}{1-\lambda}
+$$
+$$
+\boxed{A_t^{GAE} = (1-\lambda) \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)}}
+$$
+$$
+A_t^{GAE} = (1-\lambda) \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)}
+$$
+
+$$
+\begin{aligned}
+\frac{A_t^{GAE}}{(1-\lambda)} &= \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)} = \quad \lambda^0 A_t^{(1)} &&= \delta_t \\
+&\qquad\qquad\qquad\qquad\quad + \lambda^1 A_t^{(2)} &&= \lambda\delta_t + \lambda\gamma\delta_{t+1} \\
+&\qquad\qquad\qquad\qquad\quad + \lambda^2 A_t^{(3)} &&= \lambda^2\delta_t + \lambda^2\gamma\delta_{t+1} + \lambda^2\gamma^2\delta_{t+2} \\
+&\qquad\qquad\qquad\qquad\quad + \lambda^3 A_t^{(4)} &&= \lambda^3\delta_t + \lambda^3\gamma\delta_{t+1} + \lambda^3\gamma^2\delta_{t+2} + \lambda^3\gamma^3\delta_{t+2} \\
+&\qquad\qquad\qquad\qquad\quad + \dots
+\end{aligned}
+$$
+
+对于 $\delta_{t+l}$ 的系数：$\frac{(\lambda\gamma)^l}{1-\lambda}$
+
+对于 $\delta_t$ 的系数：$1 + \lambda + \lambda^2 + \ldots = \frac{1}{1-\lambda}$
+
+对于 $\delta_{t+1}$ 的系数：$\lambda\gamma + \lambda^2\gamma + \lambda^3\gamma + \ldots = \frac{\lambda\gamma}{1-\lambda}$
+
+对于 $\delta_{t+2}$ 的系数：$\lambda^2\gamma^2 + \lambda^3\gamma^2 + \ldots = \frac{(\lambda\gamma)^2}{1-\lambda}$
