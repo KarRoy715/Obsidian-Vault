@@ -1309,3 +1309,6 @@ $$
 \boxed{A_t^{GAE} = \lambda\gamma A_{t+1}^{GAE}}
 $$
 
+
+## 5.3 PPO近端策略
+
