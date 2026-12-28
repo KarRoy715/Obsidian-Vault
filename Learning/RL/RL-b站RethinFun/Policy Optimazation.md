@@ -1311,4 +1311,76 @@ $$
 
 
 ## 5.3 PPO近端策略
+### 5.3.1 重要性采样
+$$
+\begin{aligned}
+E_{x \sim p(x)}[f(x)] &= \sum_{x} f(x)p(x) \\
+&= \sum_{x} f(x)p(x)\frac{q(x)}{q(x)} \\
+&= \sum_{x} f(x)\frac{p(x)}{q(x)}q(x) \\
+&= E_{x \sim q(x)}\left[f(x)\frac{p(x)}{q(x)}\right]
+\end{aligned}
+$$
+### 5.3.2 GAE优势值
+$$
+\nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_\theta(\tau)}} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t | s_t) \right) A_t^{GAE} \right]
+$$
+之前采集的数据：
+$\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}$
+$$
+\nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \left( \sum_{t=0}^{T} \textcolor{#0070C0}{\frac{\pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)}} \nabla_\theta \log \pi_\theta(a_t | s_t) \right) A_t^{GAE} \right] \qquad \nabla_\theta \log \pi_\theta(a_t | s_t) = \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_\theta(a_t | s_t)}
+$$
 
+$$
+\nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \left( \sum_{t=0}^{T} \frac{\textcolor{#0070C0}{\cancel{\pi_\theta(a_t | s_t)}}}{\pi_{\theta_{old}}(a_t | s_t)} \cdot \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\textcolor{#0070C0}{\cancel{\pi_\theta(a_t | s_t)}}} \right) A_t^{GAE} \right]
+$$
+$$
+\nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \sum_{t=0}^{T} \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE} \right]
+$$
+### 5.3.3 GAE Loss
+$$
+\nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \sum_{t=0}^{T} \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE} \right]
+$$
+$$
+Loss_{ppo} = -\frac{1}{N} \sum_{n=1}^{N} \sum_{t=0}^{T} \frac{\pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE}(a_t^n, s_t^n)
+$$
+对于PPO，老策略和新策略不能相差太大，因此需要加入一个约束
+
+**KL散度**是描述两个概率分布相似程度的量化指标，两个概率分布一致时KL散度为0，两个概率分布差异越大KL散度的值也越大。通过 $\beta$ 调节KL散度的约束强度
+
+### 5.3.4 PPO(Proximal Policy Optimization)
+$$
+Loss_{ppo} = -\frac{1}{N} \sum_{n=1}^{N} \sum_{t=0}^{T} \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)} A_t^{GAE}(a_t^n, s_t^n) \textcolor{#0070C0}{+ \beta KL(\pi_\theta, \pi_{\theta_{old}})}
+$$
+$$
+Loss_{ppo-clip} = -\frac{1}{N} \sum_{n=1}^{N} \sum_{t=0}^{T} min\left( \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)} A_t^{GAE}(a_t^n, s_t^n), clip\_func \right)
+$$
+$$
+clip\_func = clip\left( \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)}, 1 - \varepsilon, 1 + \varepsilon \right) A_t^{GAE}(a_t^n, s_t^n)
+$$
+这里就是就行阶段，设置一个参数 $\varepsilon$, $1+\varepsilon$ 和 $1-\varepsilon$ 分别为上下限，超过了就截断
+
+> PPO 通常仍归为 on-policy，只是比普通 on-policy 更高效。
+
+## 5.4 PPO的loss函数
+
+### 5.4.1 Critic Loss
+Critic网络输入 $s_t$，输出 $V_\phi(s_t)$。那么Label该为什么呢？
+TD Target：$r_{t+1} + \gamma V_\phi(s_{t+1})$
+> 低方差高偏差
+
+蒙特卡洛法：$G_t = r_{t+1} + \gamma r_{t+2} + \gamma^2 r_{t+3} + \ldots$
+> 高方差低偏差
+
+$$
+\boxed{Label_{critic} = A_t^{GAE} + V_{\textcolor{red}{\phi_{old}}}(s_t)}
+$$
+
+Label值用的旧策略的网络参数采集数据，计算一次，训练多次。
+
+两步采样的TD Target：$V_t^{(2)} = r_{t+1} + \gamma r_{t+2} + \gamma^2 V_\phi(s_{t+2})$
+
+两步采样的优势值：$A_t^{(2)} = r_{t+1} + \gamma r_{t+2} + \gamma^2 V_\phi(s_{t+2}) - V_\phi(s_t)$
+
+$$
+Loss_{ppo-mse} = E\left[ \frac{1}{2} \left( \underbrace{A_t^{GAE} + V_{\textcolor{red}{\phi_{old}}}(s_t)}_{Label} - \underbrace{V_\phi(s_t)}_{Predict} \right)^2 \right]
+$$
