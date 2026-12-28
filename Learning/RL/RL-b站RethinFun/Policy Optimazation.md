@@ -1384,3 +1384,20 @@ Label值用的旧策略的网络参数采集数据，计算一次，训练多次
 $$
 Loss_{ppo-mse} = E\left[ \frac{1}{2} \left( \underbrace{A_t^{GAE} + V_{\textcolor{red}{\phi_{old}}}(s_t)}_{Label} - \underbrace{V_\phi(s_t)}_{Predict} \right)^2 \right]
 $$
+### 5.4.2 Entropy Loss
+![[Pasted image 20261228144859.png]]
+可以发现分布越平均，熵越大
+
+### 5.4.3 PPO Loss
+$$
+Loss_{ppo} = Loss_{ppo-clip} + c_1 Loss_{ppo-mse} + c_2 Loss_{ppo-entropy}
+$$
+一般来说，
+$$
+c_1 = 0.5;\ c_2 = 0.01
+$$
+训练Actor网络的clip loss
+训练Critic网络的mse loss
+增加策略探索性的entropy loss，设置太大的话，策略太随机；设置太小又可能导致策略探索不起作用
+
+## 5.5 PPO的代码实现
