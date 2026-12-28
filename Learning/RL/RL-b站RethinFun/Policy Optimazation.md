@@ -1290,3 +1290,21 @@ $$
 对于 $\delta_{t+1}$ 的系数：$\lambda\gamma + \lambda^2\gamma + \lambda^3\gamma + \ldots = \frac{\lambda\gamma}{1-\lambda}$
 
 对于 $\delta_{t+2}$ 的系数：$\lambda^2\gamma^2 + \lambda^3\gamma^2 + \ldots = \frac{(\lambda\gamma)^2}{1-\lambda}$
+
+上面推导带回上面的公式：
+$$
+\frac{A_t^{GAE}}{1-\lambda} = \frac{1}{1-\lambda}\delta_t + \frac{\lambda\gamma}{1-\lambda}\delta_{t+1} + \frac{(\lambda\gamma)^2}{1-\lambda}\delta_{t+2} + \ldots
+$$
+$$
+\boxed{A_t^{GAE} = \sum_{l=0}^{\infty} (\lambda\gamma)^l \delta_{t+l}}
+$$
+
+最后一步的GAE优势值：$A_T^{GAE} = \delta_T$
+
+倒数第二步的GAE优势值：$A_{T-1}^{GAE} = \delta_{T-1} + \lambda\gamma\delta_T = \delta_{T-1} + \lambda\gamma A_T^{GAE}$
+
+倒数第三步的GAE优势值：$A_{T-2}^{GAE} = \delta_{T-2} + \lambda\gamma(\delta_{T-1} + \lambda\gamma\delta_T) = \delta_{T-2} + \lambda\gamma A_{T-1}^{GAE}$
+
+$$
+\boxed{A_t^{GAE} = \lambda\gamma A_{t+1}^{GAE}}
+$$
