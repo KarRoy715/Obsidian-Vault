@@ -1090,7 +1090,7 @@ $$
 在好的局势下，原始的REINFORCE算法。如果某一时刻是好的局势，那么任何采样的动作都会被增加概率。只不过相对更好的动作，增加的更多。最终在softmax归一化的结果下，更好的动作概率更大。但是这种方式效率低下。
 我们最好是在训练时能增加当前局势下相对更好动作的概率，减小相对更差动作的概率。这个时候我们就要引入基线Baseline的概念了
 
-Baseline可以表示在当前局势下的平均分。最理想的平均分基线，就是智能体在状态St下，按照当前的策略一直走下去所能获得的期望累积回报。这正是我们之前学过的状态价值函数$V_\pi(st)$
+Baseline可以表示在当前局势下的平均分。最理想的平均分基线，就是智能体在状态 $S_t$ 下，按照当前的策略一直走下去所能获得的期望累积回报。这正是我们之前学过的状态价值函数 $V_\pi(st)$
 
 用状态价值$V_\pi(s_t)$ 表示基线。**基线**用来表示当前状态下的平均分
 
@@ -1104,8 +1104,10 @@ $$
 
 ### 5.1.1 基于Baseline的REINFORCE算法
 $$
-\nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta log \, \pi_\theta(a_t | s_t) \right) (G_t - V_\pi(s_t)) \right]
+\nabla_\theta J(\theta) = \mathbb{E}_{\tau \sim p_\theta(\tau)} \left[ \sum_{t=0}^{T-1} \nabla_\theta \log \pi_\theta(a_t \mid s_t) \left( G_t - V^{\pi_\theta}(s_t) \right) \right]
 $$
+
+其中 $G_t = \sum_{k=0}^{T-1-t} \gamma^k r_{t+k}$ 为从 $t$ 时刻起的折扣回报。
 $G_t$：从时刻t到回合结束获得的回报。
 
 直观理解：
