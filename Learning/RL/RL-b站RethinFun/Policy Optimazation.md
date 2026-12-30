@@ -1177,9 +1177,7 @@ y_t - V_\phi(s_t) &= r_{t+1} + \gamma V_\phi(s_{t+1}) - V_\phi(s_t) \\
 \end{aligned}
 $$
 MSE Loss为：
-$$
-MSE\_Loss = \frac{1}{2}(\delta_t)^2
-$$
+$$\mathrm{MSE}=\frac1N\sum_{i=1}^N(\hat y_i-y_i)^2$$
 **对于Actor网络：**
 $$
 \nabla_\theta J(\theta) = E_{\tau \sim p_\theta(\tau)} \left[ \left( \sum_{t=0}^{T} \nabla_\theta \log \pi_\theta(a_t|s_t) \right) \textcolor{#0070C0}{(G_t - V_\pi(s_t))} \right]
