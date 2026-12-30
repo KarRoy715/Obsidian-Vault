@@ -1332,7 +1332,7 @@ $$\mathcal L(\theta)=\mathbb E_{\tau\sim\pi_{old}}\Big[\sum_t\frac{\pi_\theta(a_
 $$
 \nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \sum_{t=0}^{T} \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE} \right]
 $$
-
+$\text{Loss}_{ppo}$ 是上面那个期望目标的蒙特卡洛估计，再取负号；对 $\theta$ 求导并乘 $-1$，就得到上面的梯度式子
 $$
 Loss_{ppo} = -\frac{1}{N} \sum_{n=1}^{N} \sum_{t=0}^{T} \frac{\pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE}(a_t^n, s_t^n)
 $$
