@@ -1327,9 +1327,12 @@ $$
 \nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \sum_{t=0}^{T} \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE} \right]
 $$
 ### 5.3.3 GAE Loss
+$$\mathcal L(\theta)=\mathbb E_{\tau\sim\pi_{old}}\Big[\sum_t\frac{\pi_\theta(a_t|s_t)}{\pi_{old}(a_t|s_t)}A_t^{GAE}\Big]$$
+上面公式对$\theta$求导
 $$
 \nabla_\theta J(\theta) = E_{\textcolor{#0070C0}{\tau \sim p_{\theta_{old}}(\tau)}} \left[ \sum_{t=0}^{T} \frac{\nabla_\theta \pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE} \right]
 $$
+
 $$
 Loss_{ppo} = -\frac{1}{N} \sum_{n=1}^{N} \sum_{t=0}^{T} \frac{\pi_\theta(a_t | s_t)}{\pi_{\theta_{old}}(a_t | s_t)} A_t^{GAE}(a_t^n, s_t^n)
 $$
