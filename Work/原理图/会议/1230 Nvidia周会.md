@@ -19,3 +19,4 @@ GPT平均思考20轮，deepseek平均100轮
 
 ![[Pasted image 20261230114023.png]]
 
+![[Pasted image 20261230114636.png]]
