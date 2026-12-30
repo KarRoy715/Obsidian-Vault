@@ -1254,10 +1254,6 @@ $$
 $$
 A_t^{(k)} = \delta_t + \gamma\delta_{t+1} + \ldots + \gamma^{k-1}\delta_{t+k-1} = \sum_{l=0}^{k-1} \gamma^l \delta_{t+l}
 $$
-$$
-A_t^{(k)} = \delta_t + \gamma\delta_{t+1} + \ldots + \gamma^{k-1}\delta_{t+k-1} = \sum_{l=0}^{k-1} \gamma^l \delta_{t+l}
-$$
-
 k值选多少合适呢？
 全都要！把可能的k值计算出来的 $A_t^{(k)}$ 加权平均。
 $$
@@ -1270,10 +1266,6 @@ $$
 \boxed{A_t^{GAE} = (1-\lambda) \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)}}
 $$
 $$
-A_t^{GAE} = (1-\lambda) \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)}
-$$
-
-$$
 \begin{aligned}
 \frac{A_t^{GAE}}{(1-\lambda)} &= \sum_{k=1}^{\infty} \lambda^{k-1} A_t^{(k)} = \quad \lambda^0 A_t^{(1)} &&= \delta_t \\
 &\qquad\qquad\qquad\qquad\quad + \lambda^1 A_t^{(2)} &&= \lambda\delta_t + \lambda\gamma\delta_{t+1} \\
@@ -1282,7 +1274,6 @@ $$
 &\qquad\qquad\qquad\qquad\quad + \dots
 \end{aligned}
 $$
-
 对于 $\delta_{t+l}$ 的系数：$\frac{(\lambda\gamma)^l}{1-\lambda}$
 
 对于 $\delta_t$ 的系数：$1 + \lambda + \lambda^2 + \ldots = \frac{1}{1-\lambda}$
@@ -1308,7 +1299,6 @@ $$
 $$
 \boxed{A_t^{GAE} = \lambda\gamma A_{t+1}^{GAE}}
 $$
-
 
 ## 5.3 PPO近端策略
 ### 5.3.1 重要性采样
